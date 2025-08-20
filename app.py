@@ -154,10 +154,11 @@ with st.sidebar:
     )
 
 # Main tabs
-tab1, tab2, tab3, tab4, tab5 = st.tabs([
+tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
     "🎵 Voice Conversion", 
     "🎼 Vocal Separation", 
     "🏋️ Model Training",
+    "🎯 Inference (.pth)",
     "📊 Processing History",
     "ℹ️ About"
 ])
@@ -711,6 +712,228 @@ with tab3:
             """)
 
 with tab4:
+    st.header("🎯 Inference with .pth Model")
+    st.markdown("**อัปโลดไฟล์ .pth และทำการ inference โดยตรง**")
+    
+    col1, col2 = st.columns([1, 1])
+    
+    with col1:
+        st.subheader("📂 Model Upload")
+        
+        # Upload .pth model file
+        uploaded_pth = st.file_uploader(
+            "อัปโลดไฟล์ .pth model",
+            type=['pth', 'pt'],
+            help="อัปโลดไฟล์โมเดล PyTorch (.pth หรือ .pt)"
+        )
+        
+        if uploaded_pth:
+            st.success(f"✅ อัปโลดโมเดลแล้ว: {uploaded_pth.name}")
+            st.info(f"📊 ขนาดไฟล์: {uploaded_pth.size / 1024 / 1024:.1f} MB")
+            
+            # Save uploaded model temporarily
+            if 'uploaded_pth_model' not in st.session_state:
+                st.session_state.uploaded_pth_model = None
+            
+            if st.button("💾 โหลดโมเดลสำหรับ Inference"):
+                with st.spinner("กำลังโหลดโมเดล..."):
+                    # Save to temporary file
+                    temp_dir = tempfile.mkdtemp()
+                    model_path = os.path.join(temp_dir, uploaded_pth.name)
+                    
+                    with open(model_path, "wb") as f:
+                        f.write(uploaded_pth.getvalue())
+                    
+                    try:
+                        # Load model for inference
+                        inference = create_inference(model_path)
+                        st.session_state.uploaded_pth_model = {
+                            'inference': inference,
+                            'name': uploaded_pth.name,
+                            'path': model_path
+                        }
+                        st.success("🎯 โมเดลโหลดสำเร็จ! พร้อมทำ inference")
+                    except Exception as e:
+                        st.error(f"❌ เกิดข้อผิดพลาดในการโหลดโมเดล: {str(e)}")
+                        st.session_state.uploaded_pth_model = None
+        
+        # Show loaded model info
+        if st.session_state.get('uploaded_pth_model'):
+            model_info = st.session_state.uploaded_pth_model
+            if model_info and 'name' in model_info:
+                st.success(f"🎤 โมเดลที่โหลดแล้ว: {model_info['name']}")
+        
+        # Audio input for inference
+        st.subheader("🎵 Audio Input")
+        
+        inference_audio = st.file_uploader(
+            "อัปโลดไฟล์เสียงสำหรับ inference",
+            type=['wav', 'mp3', 'flac', 'm4a', 'ogg'],
+            help="ไฟล์เสียงที่จะนำมาแปลงด้วยโมเดล .pth",
+            key="inference_audio"
+        )
+        
+        if inference_audio:
+            if validate_audio_file(inference_audio):
+                st.success("✅ ไฟล์เสียงถูกต้อง")
+                audio_info = get_audio_info(inference_audio)
+                st.info(f"📋 ระยะเวลา: {audio_info['duration']:.1f}s | รูปแบบ: {audio_info['format']}")
+                st.audio(inference_audio)
+            else:
+                st.error("❌ ไฟล์เสียงไม่ถูกต้อง")
+        
+        # Inference parameters
+        st.subheader("⚙️ Inference Parameters")
+        
+        inference_pitch = st.slider(
+            "Pitch Shift (เปลี่ยนระดับเสียง)",
+            min_value=-12,
+            max_value=12,
+            value=0,
+            help="ปรับระดับเสียงสูง-ต่ำ (semitones)"
+        )
+        
+        inference_strength = st.slider(
+            "Conversion Strength (ความแรงการแปลง)",
+            min_value=0.0,
+            max_value=1.0,
+            value=0.8,
+            help="ความแรงในการแปลงเสียง"
+        )
+        
+        inference_formant = st.slider(
+            "Formant Shift (ปรับลักษณะเสียง)",
+            min_value=-3.0,
+            max_value=3.0,
+            value=0.0,
+            help="ปรับลักษณะของการออกเสียง"
+        )
+    
+    with col2:
+        st.subheader("🎯 Inference Output")
+        
+        # Inference button
+        can_inference = (st.session_state.get('uploaded_pth_model') is not None and 
+                        inference_audio is not None)
+        
+        if st.button("🚀 เริ่ม Inference", 
+                    type="primary", 
+                    disabled=not can_inference):
+            
+            if can_inference:
+                progress_bar = st.progress(0)
+                status_text = st.empty()
+                
+                try:
+                    status_text.text("🧠 กำลังทำ inference ด้วยโมเดล .pth...")
+                    progress_bar.progress(25)
+                    
+                    # Real inference with uploaded model
+                    with st.spinner("กำลังแปลงเสียงด้วยโมเดล .pth..."):
+                        model_info = st.session_state.uploaded_pth_model
+                        if model_info and 'inference' in model_info:
+                            inference_obj = model_info['inference']
+                            converted_audio = inference_obj.convert_voice(
+                                inference_audio,
+                                inference_pitch,
+                                inference_strength
+                            )
+                        else:
+                            raise Exception("โมเดลไม่พร้อมใช้งาน")
+                        
+                        progress_bar.progress(75)
+                        status_text.text("🎵 กำลังประมวลผลเสียงที่แปลงแล้ว...")
+                        
+                        # Simulate processing time
+                        time.sleep(2)
+                        
+                        progress_bar.progress(100)
+                        status_text.text("✅ Inference เสร็จสิ้น!")
+                        
+                        # Store result
+                        st.session_state.inference_result = converted_audio
+                        
+                        st.success("🎉 Inference สำเร็จ!")
+                        
+                except Exception as e:
+                    st.error(f"❌ เกิดข้อผิดพลาดในการ inference: {str(e)}")
+                    st.session_state.inference_result = None
+        
+        elif not st.session_state.get('uploaded_pth_model'):
+            st.warning("⚠️ กรุณาอัปโลดและโหลดไฟล์ .pth ก่อน")
+        elif not inference_audio:
+            st.warning("⚠️ กรุณาอัปโลดไฟล์เสียงสำหรับ inference")
+        
+        # Show inference result
+        if st.session_state.get('inference_result'):
+            st.subheader("🎵 ผลลัพธ์ Inference")
+            
+            try:
+                # Display audio result
+                st.audio(st.session_state.inference_result, format='audio/wav')
+                
+                # Download button
+                if st.session_state.inference_result:
+                    st.download_button(
+                        "📥 ดาวน์โหลดเสียงที่แปลงแล้ว",
+                        data=st.session_state.inference_result,
+                        file_name=f"inference_output_{int(time.time())}.wav",
+                        mime="audio/wav",
+                        help="ดาวน์โหลดไฟล์เสียงที่แปลงด้วยโมเดล .pth"
+                    )
+                
+                # Add to history
+                if 'inference_history' not in st.session_state:
+                    st.session_state.inference_history = []
+                
+                # Save inference record
+                model_info = st.session_state.uploaded_pth_model
+                model_name = model_info['name'] if model_info and 'name' in model_info else 'Unknown Model'
+                inference_record = {
+                    'model': model_name,
+                    'timestamp': time.strftime('%Y-%m-%d %H:%M:%S'),
+                    'pitch': inference_pitch,
+                    'strength': inference_strength,
+                    'formant': inference_formant,
+                    'type': 'Inference (.pth)'
+                }
+                
+                if inference_record not in st.session_state.inference_history:
+                    st.session_state.inference_history.append(inference_record)
+                
+            except Exception as e:
+                st.error(f"❌ เกิดข้อผิดพลาดในการแสดงผล: {str(e)}")
+        
+        # Inference history
+        if st.session_state.get('inference_history'):
+            with st.expander("📝 ประวัติ Inference"):
+                for i, record in enumerate(reversed(st.session_state.inference_history[-5:])):
+                    st.write(f"**{len(st.session_state.inference_history)-i}.** {record['timestamp']}")
+                    st.write(f"   โมเดล: {record['model']}")
+                    st.write(f"   Pitch: {record['pitch']}, Strength: {record['strength']}")
+    
+    # Tips for .pth inference
+    with st.expander("💡 เทคนิคการใช้งาน .pth Inference"):
+        st.markdown("""
+        **คำแนะนำการ Inference:**
+        
+        🎤 **ไฟล์โมเดล:**
+        - ใช้ไฟล์ .pth ที่เทรนจาก RVC
+        - ขนาดไฟล์ประมาณ 50-200 MB
+        - ตรวจสอบให้แน่ใจว่าโมเดลเข้ากันได้
+        
+        🎵 **ไฟล์เสียง:**
+        - ใช้เสียงคุณภาพดี (44.1kHz, 16-bit ขึ้นไป)
+        - ระยะเวลา 3-30 วินาทีต่อไฟล์
+        - หลีกเลี่ยงเสียงรบกวน
+        
+        ⚙️ **การตั้งค่า:**
+        - เริ่มด้วย Pitch = 0, Strength = 0.8
+        - ปรับ Pitch ตามต้องการเสียงสูง/ต่ำ
+        - ลด Strength หากเสียงผิดเพี้ยนมาก
+        """)
+
+with tab5:
     st.header("Processing History")
     
     if st.session_state.conversion_history:
