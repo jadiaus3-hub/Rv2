@@ -517,7 +517,7 @@ with tab3:
         st.subheader("🎛️ Training Parameters")
         
         with st.expander("Advanced Training Settings"):
-            epochs = st.slider("Training Epochs", 100, 1000, 500, help="จำนวนรอบการเทรน")
+            epochs = st.slider("Training Epochs", 1, 1000, 50, help="จำนวนรอบการเทรน (ขั้นต่ำ 1 รอบ)")
             batch_size = st.selectbox("Batch Size", [8, 16, 32, 64], index=1)
             learning_rate = st.select_slider(
                 "Learning Rate", 
@@ -670,6 +670,77 @@ with tab3:
                     
                     # Model info
                     st.info(f"📊 Model size: {len(model_data) / 1024 / 1024:.1f} MB")
+                    
+                    # Generate and show voice sample
+                    st.subheader("🎵 ตัวอย่างเสียงจากโมเดลที่เทรนแล้ว")
+                    
+                    if st.button("🎧 สร้างตัวอย่างเสียง", help="สร้างเสียงตัวอย่างจากโมเดลที่เทรนแล้ว"):
+                        with st.spinner("กำลังสร้างตัวอย่างเสียง..."):
+                            try:
+                                # Load the model for demonstration
+                                inference_demo = create_inference(latest_model['model_path'])
+                                
+                                # Create a simple test audio (sine wave)
+                                import numpy as np
+                                sample_rate = 22050
+                                duration = 3  # 3 seconds
+                                t = np.linspace(0, duration, int(sample_rate * duration))
+                                # Create a simple melody as test input
+                                test_audio = np.sin(2 * np.pi * 440 * t) * 0.3  # A4 note
+                                
+                                # Convert to bytes for processing
+                                import io
+                                import soundfile as sf
+                                test_audio_bytes = io.BytesIO()
+                                sf.write(test_audio_bytes, test_audio, sample_rate, format='WAV')
+                                test_audio_bytes.seek(0)
+                                
+                                # Generate voice sample using the trained model
+                                voice_sample = inference_demo.convert_voice(
+                                    test_audio_bytes,
+                                    pitch_shift=0,
+                                    conversion_strength=0.8
+                                )
+                                
+                                st.success("✅ สร้างตัวอย่างเสียงสำเร็จ!")
+                                
+                                col_sample1, col_sample2 = st.columns(2)
+                                
+                                with col_sample1:
+                                    st.write("**🎵 เสียงต้นฉบับ (Test Audio)**")
+                                    st.audio(test_audio_bytes.getvalue(), format='audio/wav')
+                                
+                                with col_sample2:
+                                    st.write(f"**🎤 เสียงที่แปลงด้วยโมเดล {latest_model['name']}**")
+                                    st.audio(voice_sample, format='audio/wav')
+                                
+                                # Store sample for download
+                                st.download_button(
+                                    "📥 ดาวน์โหลดตัวอย่างเสียง",
+                                    data=voice_sample,
+                                    file_name=f"{latest_model['name']}_voice_sample.wav",
+                                    mime="audio/wav",
+                                    help="ดาวน์โหลดตัวอย่างเสียงจากโมเดลที่เทรนแล้ว"
+                                )
+                                
+                            except Exception as e:
+                                st.error(f"❌ เกิดข้อผิดพลาดในการสร้างตัวอย่างเสียง: {str(e)}")
+                    
+                    # Quick test button for compatibility
+                    st.subheader("🔧 ทดสอบความเข้ากันได้")
+                    st.markdown("**ทดสอบว่าโมเดลสามารถใช้ในแถบ Inference ได้หรือไม่**")
+                    
+                    if st.button("🧪 ทดสอบโมเดล", help="ทดสอบการโหลดโมเดลสำหรับ Inference"):
+                        with st.spinner("กำลังทดสอบโมเดล..."):
+                            try:
+                                # Test loading the model
+                                test_inference = create_inference(latest_model['model_path'])
+                                st.success("✅ โมเดลทำงานได้ปกติ! สามารถนำไปใช้ในแถบ Inference ได้")
+                                st.info("💡 คุณสามารถดาวน์โหลดไฟล์ .pth และอัปโลดในแถบ 'Inference (.pth)' เพื่อใช้งาน")
+                            except Exception as e:
+                                st.error(f"❌ โมเดลมีปัญหา: {str(e)}")
+                                st.warning("⚠️ อาจต้องเทรนโมเดลใหม่หรือตรวจสอบไฟล์")
+                
                 else:
                     st.warning("⚠️ Model file not found. Please retrain the model.")
                 

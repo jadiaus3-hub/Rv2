@@ -404,7 +404,7 @@ class RVCTrainer:
 class RVCInference:
     """RVC inference engine for voice conversion"""
     
-    def __init__(self, model_path: str, config_path: str = None):
+    def __init__(self, model_path: str, config_path: Optional[str] = None):
         self.device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
         self.model = None
         self.config = None
@@ -417,7 +417,7 @@ class RVCInference:
             print(f"Warning: Failed to load model during initialization: {e}")
             self.is_loaded = False
     
-    def load_model(self, model_path: str, config_path: str = None):
+    def load_model(self, model_path: str, config_path: Optional[str] = None):
         """Load trained model for inference"""
         try:
             # Load model checkpoint
