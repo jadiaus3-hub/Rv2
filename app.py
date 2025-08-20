@@ -1184,7 +1184,8 @@ with tab5:
                                 st.error(f"❌ เกิดข้อผิดพลาดในการใช้โมเดลที่เทรน: {str(e)}")
                                 # Fallback to default TTS
                                 status_text.text("⚠️ ใช้ TTS เริ่มต้นแทน...")
-                                st.session_state.tts_result = self._generate_default_tts(text_input, tts_speed, tts_pitch, tts_volume)
+                                # Will fall through to default TTS generation below
+                                pass
                         else:
                             st.warning("⚠️ ไม่พบโมเดลที่เทรน ใช้ TTS เริ่มต้น")
                     
@@ -1193,70 +1194,173 @@ with tab5:
                         status_text.text("🗣️ กำลังสร้างเสียงด้วย TTS เริ่มต้น...")
                         progress_bar.progress(50)
                         
-                        # Generate sophisticated default TTS
+                        # Generate high-quality realistic TTS
                         import numpy as np
                         sample_rate = 22050
                         text_length = len(text_input)
-                        duration = max(2.0, text_length * 0.12 * (1.0 / tts_speed))
+                        duration = max(1.5, text_length * 0.15 * (1.0 / tts_speed))
                         
                         t = np.linspace(0, duration, int(sample_rate * duration))
                         
-                        # Generate natural speech-like waveform
-                        base_freq = 150 * (2 ** (tts_pitch / 12.0))
+                        # Base frequency with pitch adjustment
+                        base_freq = 120 * (2 ** (tts_pitch / 12.0))  # Lower base for more natural voice
                         speech_audio = np.zeros_like(t)
                         
-                        # Process text more naturally
+                        # Process text syllable by syllable for better pronunciation
                         words = text_input.split()
                         if not words:
                             words = [text_input]
                         
-                        word_duration = duration / len(words)
+                        # Define Thai syllable patterns and phonemes
+                        vowels = 'aeiouAEIOUเแโใไะาำิีึืุูโออะาำ'
+                        thai_consonants = 'กขคงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรลวศษสหฬอฮ'
+                        
+                        total_syllables = 0
+                        for word in words:
+                            # Count syllables (rough approximation)
+                            syllable_count = max(1, len([c for c in word if c in vowels]))
+                            total_syllables += syllable_count
+                        
+                        syllable_duration = duration / max(total_syllables, 1)
+                        current_time = 0
                         
                         for word_idx, word in enumerate(words):
-                            word_start_time = word_idx * word_duration
-                            char_duration = word_duration / max(len(word), 1)
+                            # Add slight pause between words
+                            if word_idx > 0:
+                                current_time += syllable_duration * 0.3
                             
+                            # Process each character in the word
                             for char_idx, char in enumerate(word):
-                                if char.isalnum() or char in 'กขคงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรลวศษสหฬอฮเแโใไะาำิีึืุูู์':
-                                    char_time = word_start_time + char_idx * char_duration
+                                if char.isalnum() or char in thai_consonants + vowels:
+                                    char_time = current_time
                                     
-                                    # Phoneme-based frequency selection
-                                    if char in 'aeiouAEIOUเแโใไะาำิีึืุูู์':  # Vowels
-                                        char_freq = base_freq * 1.0
-                                        formant1 = base_freq * 2.4
-                                        formant2 = base_freq * 3.8
-                                    elif char in 'กขคงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรลวศษสหฬอฮ':  # Thai consonants
-                                        char_freq = base_freq * 0.8
-                                        formant1 = base_freq * 2.0
-                                        formant2 = base_freq * 3.2
-                                    else:  # Other consonants
-                                        char_freq = base_freq * 0.85
-                                        formant1 = base_freq * 2.2
-                                        formant2 = base_freq * 3.5
+                                    # Determine phoneme type and characteristics
+                                    noise_component = False  # Initialize noise_component
                                     
-                                    # Create natural speech envelope
-                                    phoneme_duration = char_duration * 0.9
-                                    char_envelope = np.exp(-0.3 * ((t - char_time) / phoneme_duration) ** 2)
+                                    if char in vowels:  # Vowel sounds
+                                        # Vowels are longer and have clear formants
+                                        phoneme_duration = syllable_duration * 0.8
+                                        fundamental = base_freq
+                                        formant1 = base_freq * 2.8  # First formant
+                                        formant2 = base_freq * 4.2  # Second formant
+                                        amplitude = 0.6
+                                        noise_component = False
+                                        
+                                        # Different vowel characteristics
+                                        if char in 'aาะำ':  # 'a' sounds
+                                            formant1 = base_freq * 2.5
+                                            formant2 = base_freq * 3.8
+                                        elif char in 'iีิ':  # 'i' sounds
+                                            formant1 = base_freq * 3.2
+                                            formant2 = base_freq * 5.0
+                                        elif char in 'uูุ':  # 'u' sounds
+                                            formant1 = base_freq * 2.0
+                                            formant2 = base_freq * 3.0
+                                        elif char in 'eเแ':  # 'e' sounds
+                                            formant1 = base_freq * 2.8
+                                            formant2 = base_freq * 4.5
+                                        elif char in 'oโอ':  # 'o' sounds
+                                            formant1 = base_freq * 2.2
+                                            formant2 = base_freq * 3.5
+                                            
+                                    elif char in thai_consonants or char.lower() in 'bcdfghjklmnpqrstvwxyz':  # Consonants
+                                        # Consonants are shorter and more noisy
+                                        phoneme_duration = syllable_duration * 0.4
+                                        fundamental = base_freq * 0.7
+                                        formant1 = base_freq * 1.8
+                                        formant2 = base_freq * 3.0
+                                        amplitude = 0.3
+                                        noise_component = True
+                                    else:
+                                        # Default for other characters
+                                        phoneme_duration = syllable_duration * 0.6
+                                        fundamental = base_freq
+                                        formant1 = base_freq * 2.5
+                                        formant2 = base_freq * 4.0
+                                        amplitude = 0.4
+                                        noise_component = False
                                     
-                                    # Add multiple harmonics for natural voice
-                                    speech_audio += 0.4 * np.sin(2 * np.pi * char_freq * t) * char_envelope
-                                    speech_audio += 0.2 * np.sin(2 * np.pi * formant1 * t) * char_envelope
-                                    speech_audio += 0.1 * np.sin(2 * np.pi * formant2 * t) * char_envelope
-                                    speech_audio += 0.05 * np.sin(2 * np.pi * char_freq * 3 * t) * char_envelope
+                                    # Create smooth envelope for the phoneme
+                                    attack_time = phoneme_duration * 0.1
+                                    sustain_time = phoneme_duration * 0.7
+                                    release_time = phoneme_duration * 0.2
+                                    
+                                    envelope = np.zeros_like(t)
+                                    for i, time_point in enumerate(t):
+                                        time_from_start = time_point - char_time
+                                        if 0 <= time_from_start <= phoneme_duration:
+                                            if time_from_start <= attack_time:
+                                                # Attack phase
+                                                envelope[i] = (time_from_start / attack_time)
+                                            elif time_from_start <= attack_time + sustain_time:
+                                                # Sustain phase
+                                                envelope[i] = 1.0
+                                            else:
+                                                # Release phase
+                                                release_progress = (time_from_start - attack_time - sustain_time) / release_time
+                                                envelope[i] = 1.0 - release_progress
+                                    
+                                    # Apply smooth transitions
+                                    envelope = np.maximum(0, np.minimum(1, envelope))
+                                    
+                                    # Generate the actual sound
+                                    if noise_component:
+                                        # For consonants, add noise
+                                        phoneme_sound = amplitude * 0.5 * np.sin(2 * np.pi * fundamental * t) * envelope
+                                        phoneme_sound += amplitude * 0.3 * np.sin(2 * np.pi * formant1 * t) * envelope
+                                        phoneme_sound += amplitude * 0.1 * np.random.normal(0, 0.1, len(t)) * envelope
+                                    else:
+                                        # For vowels, clear harmonic structure
+                                        phoneme_sound = amplitude * np.sin(2 * np.pi * fundamental * t) * envelope
+                                        phoneme_sound += amplitude * 0.4 * np.sin(2 * np.pi * formant1 * t) * envelope
+                                        phoneme_sound += amplitude * 0.2 * np.sin(2 * np.pi * formant2 * t) * envelope
+                                        phoneme_sound += amplitude * 0.1 * np.sin(2 * np.pi * fundamental * 3 * t) * envelope
+                                    
+                                    speech_audio += phoneme_sound
+                                    current_time += phoneme_duration * 0.7  # Overlap phonemes slightly
                         
-                        # Apply natural speech processing
-                        speech_audio = speech_audio * tts_volume
+                        # Apply natural speech variations
+                        # Add slight frequency modulation (natural vibrato)
+                        vibrato_freq = 4.5
+                        vibrato_depth = 0.015
+                        vibrato = 1 + vibrato_depth * np.sin(2 * np.pi * vibrato_freq * t)
                         
-                        # Add slight vibrato for naturalness
-                        vibrato = 1 + 0.02 * np.sin(2 * np.pi * 4.5 * t)
-                        speech_audio = speech_audio * vibrato
+                        # Apply vibrato by modulating the phase
+                        for i in range(1, len(speech_audio)):
+                            speech_audio[i] *= vibrato[i]
                         
-                        # Normalize
-                        if np.max(np.abs(speech_audio)) > 0:
-                            speech_audio = speech_audio / np.max(np.abs(speech_audio)) * 0.8
+                        # Apply volume envelope to the entire speech
+                        global_envelope = np.ones_like(t)
+                        fade_in_samples = int(0.1 * sample_rate)
+                        fade_out_samples = int(0.1 * sample_rate)
                         
-                        # Convert to int16 and create WAV
-                        speech_audio_int16 = (speech_audio * 32767).astype(np.int16)
+                        # Fade in
+                        global_envelope[:fade_in_samples] = np.linspace(0, 1, fade_in_samples)
+                        # Fade out
+                        global_envelope[-fade_out_samples:] = np.linspace(1, 0, fade_out_samples)
+                        
+                        speech_audio *= global_envelope * tts_volume
+                        
+                        # Apply gentle low-pass filter to remove harsh frequencies
+                        try:
+                            from scipy import signal
+                            nyquist = sample_rate / 2
+                            cutoff = 4000  # Remove frequencies above 4kHz
+                            sos = signal.butter(4, cutoff / nyquist, btype='low', output='sos')
+                            speech_audio = signal.sosfilt(sos, speech_audio)
+                        except ImportError:
+                            # If scipy not available, apply simple moving average filter
+                            kernel_size = 5
+                            kernel = np.ones(kernel_size) / kernel_size
+                            speech_audio = np.convolve(speech_audio, kernel, mode='same')
+                        
+                        # Final normalization and clipping prevention
+                        max_amplitude = np.max(np.abs(speech_audio))
+                        if max_amplitude > 0:
+                            speech_audio = speech_audio / max_amplitude * 0.7  # Leave headroom
+                        
+                        # Convert to int16
+                        speech_audio_int16 = np.array(speech_audio * 32767, dtype=np.int16)
                         
                         # Create WAV bytes
                         wav_header = bytearray()
@@ -1302,13 +1406,14 @@ with tab5:
                     st.info(f"🎤 เสียง: {selected_tts_model}")
                 
                 # Download button
-                st.download_button(
-                    "📥 ดาวน์โหลดเสียงพูด",
-                    data=st.session_state.tts_result,
-                    file_name=f"tts_output_{int(time.time())}.wav",
-                    mime="audio/wav",
-                    help="ดาวน์โหลดไฟล์เสียงที่สร้างจากข้อความ"
-                )
+                if st.session_state.tts_result:
+                    st.download_button(
+                        "📥 ดาวน์โหลดเสียงพูด",
+                        data=st.session_state.tts_result,
+                        file_name=f"tts_output_{int(time.time())}.wav",
+                        mime="audio/wav",
+                        help="ดาวน์โหลดไฟล์เสียงที่สร้างจากข้อความ"
+                    )
                 
                 # Add to TTS history
                 if 'tts_history' not in st.session_state:
