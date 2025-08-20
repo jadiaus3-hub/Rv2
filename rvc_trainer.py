@@ -471,9 +471,24 @@ class RVCInference:
             
         try:
             # Save uploaded file temporarily
-            temp_path = f"temp_inference_{input_audio_file.name}"
-            with open(temp_path, "wb") as f:
-                f.write(input_audio_file.getbuffer())
+            import tempfile
+            import uuid
+            temp_filename = f"temp_inference_{uuid.uuid4().hex}.wav"
+            temp_path = os.path.join(tempfile.gettempdir(), temp_filename)
+            
+            # Handle different input types
+            if hasattr(input_audio_file, 'getbuffer'):
+                # Streamlit UploadedFile
+                with open(temp_path, "wb") as f:
+                    f.write(input_audio_file.getbuffer())
+            elif hasattr(input_audio_file, 'getvalue'):
+                # BytesIO object
+                with open(temp_path, "wb") as f:
+                    f.write(input_audio_file.getvalue())
+            else:
+                # Assume it's bytes
+                with open(temp_path, "wb") as f:
+                    f.write(input_audio_file)
             
             try:
                 # Load and process audio
@@ -547,9 +562,21 @@ class RVCInference:
         except Exception as e:
             print(f"Inference error: {e}")
             # Return original audio as fallback
-            temp_path = f"temp_fallback_{input_audio_file.name}"
-            with open(temp_path, "wb") as f:
-                f.write(input_audio_file.getbuffer())
+            import tempfile
+            import uuid
+            temp_filename = f"temp_fallback_{uuid.uuid4().hex}.wav"
+            temp_path = os.path.join(tempfile.gettempdir(), temp_filename)
+            
+            # Handle different input types for fallback
+            if hasattr(input_audio_file, 'getbuffer'):
+                with open(temp_path, "wb") as f:
+                    f.write(input_audio_file.getbuffer())
+            elif hasattr(input_audio_file, 'getvalue'):
+                with open(temp_path, "wb") as f:
+                    f.write(input_audio_file.getvalue())
+            else:
+                with open(temp_path, "wb") as f:
+                    f.write(input_audio_file)
             
             try:
                 if self.processor is not None and self.config is not None:
