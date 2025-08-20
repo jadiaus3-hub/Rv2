@@ -2,7 +2,7 @@ modules = ["python-3.11"]
 
 [nix]
 channel = "stable-25_05"
-packages = ["SDL2", "SDL2_image", "SDL2_mixer", "SDL2_ttf", "cairo", "espeak-ng", "ffmpeg-full", "fontconfig", "freetype", "ghostscript", "glibcLocales", "gobject-introspection", "gtk3", "libjpeg", "libpng", "libsndfile", "libxcrypt", "pkg-config", "portmidi", "qhull", "tcl", "tk", "xsimd"]
+packages = ["SDL2", "SDL2_image", "SDL2_mixer", "SDL2_ttf", "cairo", "espeak-ng", "ffmpeg-full", "fontconfig", "freetype", "ghostscript", "glibcLocales", "gobject-introspection", "gtk3", "libjpeg", "libpng", "libsndfile", "libxcrypt", "pkg-config", "portmidi", "qhull", "tcl", "tk", "which", "xsimd"]
 
 [deployment]
 deploymentTarget = "autoscale"

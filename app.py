@@ -462,8 +462,8 @@ with tab2:
                 )
 
 with tab3:
-    st.header("Model Training")
-    st.markdown("Train your own RVC voice models with custom datasets")
+    st.header("🎯 Official RVC Model Training")
+    st.markdown("เทรนโมเดลเสียงของคุณด้วย Official RVC แบบจริง")
     
     training_col1, training_col2 = st.columns([1, 1])
     
@@ -514,18 +514,22 @@ with tab3:
             help="ชื่อผู้พูดสำหรับโมเดลนี้"
         )
         
-        # Training parameters
-        st.subheader("🎛️ Training Parameters")
+        # Official RVC Training parameters
+        st.subheader("🎛️ Official RVC Training Parameters")
         
-        with st.expander("Advanced Training Settings"):
-            epochs = st.slider("Training Epochs", 1, 1000, 50, help="จำนวนรอบการเทรน (ขั้นต่ำ 1 รอบ)")
-            batch_size = st.selectbox("Batch Size", [8, 16, 32, 64], index=1)
-            learning_rate = st.select_slider(
-                "Learning Rate", 
-                options=["0.0001", "0.0005", "0.001", "0.005"],
-                value="0.001"
+        with st.expander("🔧 Advanced RVC Settings"):
+            epochs = st.slider("Training Epochs", 50, 1000, 500, help="จำนวนรอบการเทรน (แนะนำ 500+)")
+            batch_size = st.selectbox("Batch Size", [4, 7, 12, 16], index=1, help="RVC ใช้ 7 เป็นค่าเริ่มต้น")
+            sample_rate = st.selectbox("Sample Rate", [22050, 32000, 40000, 48000], index=3, help="48kHz แนะนำสำหรับคุณภาพสูง")
+            f0_method = st.selectbox("F0 Method", ["rmvpe_gpu", "harvest", "dio", "crepe"], help="rmvpe_gpu ให้ผลลัพธ์ดีที่สุด")
+            version = st.selectbox("RVC Version", ["v1", "v2"], index=1, help="v2 ให้คุณภาพดีกว่า")
+            pitch_guidance = st.checkbox("Pitch Guidance", value=True, help="ช่วยในการร้องเพลง")
+            save_every_epoch = st.selectbox(
+                "Save Every Epochs", 
+                options=[5, 10, 25, 50], 
+                index=0, 
+                help="บันทึกโมเดลทุกกี่ epoch"
             )
-            save_frequency = st.slider("Save Every N Epochs", 50, 200, 100)
     
     with training_col2:
         st.subheader("🚀 Training Process")
@@ -541,28 +545,68 @@ with tab3:
         if st.button("🏋️ Start Real Training", type="primary", disabled=not can_train):
             if can_train:
                 try:
-                    # Create training configuration
-                    config = TrainingConfig(
-                        model_name=model_name,
-                        speaker_name=speaker_name,
-                        epochs=epochs,
+                    # Create Official RVC training configuration
+                    from official_rvc_trainer import RVCTrainingConfig, OfficialRVCTrainer
+                    
+                    config = RVCTrainingConfig(
+                        experiment_name=model_name,
+                        epoch=epochs,
                         batch_size=batch_size,
-                        learning_rate=float(learning_rate)
+                        sample_rate=sample_rate,
+                        f0_method=f0_method,
+                        version=version,
+                        pitch_guidance=pitch_guidance,
+                        save_every_epoch=save_every_epoch
                     )
                     
-                    # Create trainer
-                    trainer = create_trainer(config)
+                    # Create Official RVC trainer
+                    trainer = OfficialRVCTrainer(config)
                     
-                    # Prepare dataset
-                    with st.spinner("📦 Preparing dataset..."):
-                        if trainer.prepare_dataset(dataset_files):
-                            st.session_state.rvc_trainer = trainer
-                            st.session_state.training_status = "training"
-                            st.session_state.training_logs = [f"Started training {model_name}"]
-                            st.success("✅ Dataset prepared successfully!")
-                            st.rerun()
+                    # Start full training pipeline
+                    with st.spinner("🚀 เริ่มการเทรน Official RVC..."):
+                        # Save files to temporary location for processing
+                        from pathlib import Path
+                        import tempfile
+                        
+                        temp_dir = Path(tempfile.mkdtemp())
+                        audio_paths = []
+                        
+                        for file in dataset_files:
+                            temp_path = temp_dir / file.name
+                            with open(temp_path, 'wb') as f:
+                                f.write(file.read())
+                            audio_paths.append(temp_path)
+                        
+                        # Start training
+                        def training_progress(progress, message):
+                            if 'training_progress' not in st.session_state:
+                                st.session_state.training_progress = 0
+                            st.session_state.training_progress = progress
+                            st.session_state.training_message = message
+                        
+                        training_result = trainer.full_training_pipeline(
+                            audio_paths, 
+                            progress_callback=training_progress
+                        )
+                        
+                        if training_result['status'] == 'completed':
+                            # Add to trained models
+                            st.session_state.trained_models.append({
+                                'name': model_name,
+                                'speaker': speaker_name,
+                                'epochs': epochs,
+                                'created': time.strftime('%Y-%m-%d %H:%M:%S'),
+                                'model_path': training_result['final_model_path'],
+                                'final_loss': training_result['training_result'].get('final_generator_loss', 'N/A'),
+                                'created_date': time.strftime('%Y-%m-%d'),
+                                'type': 'Official RVC'
+                            })
+                            
+                            st.success("🎉 Official RVC Training สำเร็จ!")
+                            st.session_state.training_status = "completed"
                         else:
-                            st.error("❌ Failed to prepare dataset. Please check your audio files.")
+                            st.error(f"❌ การเทรนล้มเหลว: {training_result.get('error', 'Unknown error')}")
+                            st.session_state.training_status = "failed"
                 
                 except Exception as e:
                     st.error(f"❌ Training setup failed: {str(e)}")
@@ -1006,10 +1050,22 @@ with tab4:
         """)
 
 with tab5:
-    st.header("🗣️ Text-to-Speech (TTS)")
-    st.markdown("**พิมพ์ข้อความแล้วให้โมเดลอ่านตาม**")
+    # เพิ่มแท็บย่อยสำหรับ TTS และ Voice Testing
+    tts_tab1, tts_tab2 = st.tabs(["🎤 ทดสอบเสียงโมเดล", "🗣️ Text-to-Speech"])
     
-    col1, col2 = st.columns([1, 1])
+    with tts_tab1:
+        st.header("🎤 ทดสอบเสียงโมเดล")
+        st.markdown("**ป้อนคำแล้ว AI จะพูดตามด้วยเสียงโมเดลที่เทรน**")
+        
+        # Import และใช้ voice testing interface
+        from voice_testing import create_voice_testing_interface
+        create_voice_testing_interface()
+    
+    with tts_tab2:
+        st.header("🗣️ Text-to-Speech (TTS)")
+        st.markdown("**พิมพ์ข้อความแล้วให้โมเดลอ่านตาม**")
+        
+        col1, col2 = st.columns([1, 1])
     
     with col1:
         st.subheader("📝 Text Input")

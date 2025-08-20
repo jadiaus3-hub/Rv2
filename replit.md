@@ -6,7 +6,15 @@ This is a Streamlit-based web application that clones the RVC (Retrieval-based V
 
 ## User Preferences
 
-Preferred communication style: Simple, everyday language.
+Preferred communication style: Simple, everyday language. Communicate in Thai language throughout the project.
+
+## Recent Changes (2025-08-20)
+
+- **Major Update: Official RVC Integration** - Replaced mock RVC training with authentic Official RVC implementation from RVC-Project
+- **New Feature: Voice Testing System** - Added advanced voice clone testing where users can input text and AI speaks with trained voice models
+- **Enhanced TTS System** - Upgraded to AI-based TTS using gTTS and pyttsx3 without requiring API keys
+- **Voice Model Selection Impact** - Fixed issue where changing voice models didn't affect TTS output
+- **Real Training Pipeline** - Implemented Official RVC training with F0 extraction, HuBERT features, FAISS indexing, and model training
 
 ## System Architecture
 
