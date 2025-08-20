@@ -1200,8 +1200,15 @@ with tab5:
                         status_text.text("🤖 กำลังสร้างเสียงด้วย AI TTS...")
                         progress_bar.progress(75)
                         
-                        # สร้างเสียงด้วย gTTS หรือ pyttsx3
-                        audio_data = create_tts_audio(text_input, speed=tts_speed)
+                        # สร้างเสียงด้วย gTTS หรือ pyttsx3 พร้อมตั้งค่าโมเดล
+                        voice_params = {
+                            'text': text_input,
+                            'speed': tts_speed,
+                            'model': selected_tts_model,
+                            'pitch': tts_pitch,
+                            'volume': tts_volume
+                        }
+                        audio_data = create_tts_audio(**voice_params)
                         
                         if audio_data:
                             # ถ้าเป็น MP3 จาก gTTS ให้แปลงเป็น WAV

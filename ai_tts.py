@@ -8,7 +8,7 @@ import tempfile
 import os
 from typing import Optional
 
-def create_tts_audio(text: str, speed: float = 1.0, lang: str = 'auto') -> Optional[bytes]:
+def create_tts_audio(text: str, speed: float = 1.0, lang: str = 'auto', model: str = 'Default TTS Model', pitch: float = 0.0, volume: float = 1.0) -> Optional[bytes]:
     """
     สร้างเสียงจาก TTS โดยใช้ gTTS (Google Text-to-Speech)
     ไม่ต้องใช้ API key แต่ต้องการอินเทอร์เน็ต
@@ -17,14 +17,23 @@ def create_tts_audio(text: str, speed: float = 1.0, lang: str = 'auto') -> Optio
         from gtts import gTTS
         # import pygame  # ไม่จำเป็นสำหรับ TTS
         
-        # ตรวจสอบภาษา
+        # ตรวจสอบภาษาและโมเดล
         if any(char in text for char in 'กขคงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรลวศษสหฬอฮเแโใไะาำิีึืุูู์'):
             lang = 'th'  # ภาษาไทย
         elif lang == 'auto':
             lang = 'en'  # ภาษาอังกฤษ
         
+        # ปรับภาษาตามโมเดลที่เลือก
+        if 'Thai' in model:
+            lang = 'th'
+        elif 'English' in model:
+            lang = 'en'
+        
+        # ปรับ slow parameter ตามโมเดลและความเร็ว
+        slow_speech = speed < 0.8 or 'slow' in model.lower()
+        
         # สร้างเสียงด้วย gTTS
-        tts = gTTS(text=text, lang=lang, slow=(speed < 0.8))
+        tts = gTTS(text=text, lang=lang, slow=slow_speech)
         
         # บันทึกไฟล์ชั่วคราว
         with tempfile.NamedTemporaryFile(delete=False, suffix='.mp3') as tmp_file:
@@ -41,9 +50,9 @@ def create_tts_audio(text: str, speed: float = 1.0, lang: str = 'auto') -> Optio
             
     except Exception as e:
         print(f"gTTS error: {e}")
-        return create_offline_tts_audio(text, speed)
+        return create_offline_tts_audio(text, speed, model, pitch, volume)
 
-def create_offline_tts_audio(text: str, speed: float = 1.0) -> Optional[bytes]:
+def create_offline_tts_audio(text: str, speed: float = 1.0, model: str = 'Default TTS Model', pitch: float = 0.0, volume: float = 1.0) -> Optional[bytes]:
     """
     สร้างเสียงด้วย pyttsx3 (ออฟไลน์)
     ใช้ TTS engine ของระบบปฏิบัติการ
@@ -61,14 +70,35 @@ def create_offline_tts_audio(text: str, speed: float = 1.0) -> Optional[bytes]:
         if rate is not None:
             engine.setProperty('rate', int(float(rate) * speed))
         
-        # ตั้งค่าเสียง (หาเสียงที่รองรับภาษาไทยถ้ามี)
+        # ตั้งค่าเสียงตามโมเดลที่เลือก
         voices = engine.getProperty('voices')
+        selected_voice = None
+        
         if voices:
             for voice in voices:
                 if voice and hasattr(voice, 'name') and hasattr(voice, 'id'):
-                    if 'thai' in voice.name.lower() or 'th' in voice.id.lower():
-                        engine.setProperty('voice', voice.id)
+                    voice_name = voice.name.lower()
+                    voice_id = voice.id.lower()
+                    
+                    # เลือกเสียงตามโมเดล
+                    if 'Thai Female' in model and ('female' in voice_name or 'woman' in voice_name):
+                        selected_voice = voice.id
                         break
+                    elif 'Thai Male' in model and ('male' in voice_name or 'man' in voice_name):
+                        selected_voice = voice.id
+                        break
+                    elif 'English Female' in model and ('female' in voice_name or 'woman' in voice_name) and 'en' in voice_id:
+                        selected_voice = voice.id
+                        break
+                    elif 'English Male' in model and ('male' in voice_name or 'man' in voice_name) and 'en' in voice_id:
+                        selected_voice = voice.id
+                        break
+                    elif 'thai' in voice_name or 'th' in voice_id:
+                        selected_voice = voice.id  # fallback สำหรับภาษาไทย
+            
+            # ตั้งค่าเสียงที่เลือก
+            if selected_voice:
+                engine.setProperty('voice', selected_voice)
         
         # บันทึกเป็นไฟล์ชั่วคราว
         with tempfile.NamedTemporaryFile(delete=False, suffix='.wav') as tmp_file:
@@ -97,9 +127,9 @@ def create_offline_tts_audio(text: str, speed: float = 1.0) -> Optional[bytes]:
                 
     except Exception as e:
         print(f"pyttsx3 error: {e}")
-        return create_simple_beep_audio(text)
+        return create_simple_beep_audio(text, model)
 
-def create_simple_beep_audio(text: str) -> bytes:
+def create_simple_beep_audio(text: str, model: str = 'Default TTS Model') -> bytes:
     """
     สร้างเสียง beep แทนเสียงพูดถ้า TTS ไม่ทำงาน
     อย่างน้อยจะมีเสียงออกมา
@@ -115,9 +145,17 @@ def create_simple_beep_audio(text: str) -> bytes:
     audio_segments = []
     
     for i, word in enumerate(words):
-        # เสียง beep สำหรับแต่ละคำ
+        # เสียง beep สำหรับแต่ละคำ (ปรับตามโมเดล)
         t = np.linspace(0, beep_duration, int(sample_rate * beep_duration))
-        frequency = 800 + (i % 3) * 200  # ความถี่ต่างกันสำหรับแต่ละคำ
+        
+        # ปรับความถี่ตามโมเดล
+        base_freq = 800
+        if 'Female' in model:
+            base_freq = 1000  # เสียงแหลมกว่า
+        elif 'Male' in model:
+            base_freq = 600   # เสียงหนักกว่า
+            
+        frequency = base_freq + (i % 3) * 200  # ความถี่ต่างกันสำหรับแต่ละคำ
         beep = 0.3 * np.sin(2 * np.pi * frequency * t)
         
         # envelope สำหรับเสียง beep
