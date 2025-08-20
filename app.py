@@ -1194,24 +1194,31 @@ with tab5:
                         status_text.text("🗣️ กำลังสร้างเสียงด้วย TTS แบบใหม่...")
                         progress_bar.progress(50)
                         
-                        # Use the new SimpleTTS engine
-                        from simple_tts import SimpleTTS
+                        # Use AI-based TTS (gTTS + pyttsx3)
+                        from ai_tts import create_tts_audio, convert_mp3_to_wav
                         
-                        tts_engine = SimpleTTS()
+                        status_text.text("🤖 กำลังสร้างเสียงด้วย AI TTS...")
+                        progress_bar.progress(75)
                         
-                        # Generate speech with proper parameters
-                        speech_audio = tts_engine.text_to_speech(
-                            text_input, 
-                            speed=tts_speed, 
-                            pitch=tts_pitch
-                        )
+                        # สร้างเสียงด้วย gTTS หรือ pyttsx3
+                        audio_data = create_tts_audio(text_input, speed=tts_speed)
                         
-                        # Apply volume
-                        speech_audio = speech_audio * tts_volume
-                        
-                        # Create WAV bytes
-                        tts_result = tts_engine.create_wav_bytes(speech_audio)
-                        st.session_state.tts_result = tts_result
+                        if audio_data:
+                            # ถ้าเป็น MP3 จาก gTTS ให้แปลงเป็น WAV
+                            if audio_data.startswith(b'ID3') or audio_data.startswith(b'\xff\xfb'):
+                                # MP3 file
+                                try:
+                                    wav_data = convert_mp3_to_wav(audio_data)
+                                    st.session_state.tts_result = wav_data
+                                except:
+                                    # ถ้าแปลงไม่ได้ ใช้ MP3 ตรงๆ
+                                    st.session_state.tts_result = audio_data
+                            else:
+                                # WAV file หรือไฟล์อื่น
+                                st.session_state.tts_result = audio_data
+                        else:
+                            st.error("❌ ไม่สามารถสร้างเสียงได้")
+                            st.session_state.tts_result = None
                     
                     progress_bar.progress(100)
                     status_text.text("✅ สร้างเสียงเสร็จสิ้น!")

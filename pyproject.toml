@@ -4,9 +4,13 @@ version = "0.1.0"
 description = "Add your description here"
 requires-python = ">=3.11"
 dependencies = [
+    "gtts>=2.5.4",
     "librosa>=0.11.0",
     "matplotlib>=3.10.5",
     "numpy>=2.2.6",
+    "pydub>=0.25.1",
+    "pygame>=2.6.1",
+    "pyttsx3>=2.99",
     "scikit-learn>=1.7.1",
     "scipy>=1.16.1",
     "soundfile>=0.13.1",
