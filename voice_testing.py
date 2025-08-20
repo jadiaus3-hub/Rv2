@@ -121,25 +121,28 @@ class VoiceCloneEngine:
                 audio = librosa.effects.pitch_shift(audio, sr=sr, n_steps=pitch_shift)
             
             # 3. จำลองการแปลงด้วยโมเดล (เปลี่ยนลักษณะเสียง)
-            experiment_name = self.current_model.get('experiment_name', 'unknown')
+            if self.current_model and isinstance(self.current_model, dict):
+                experiment_name = self.current_model.get('experiment_name', 'unknown')
+            else:
+                experiment_name = 'default'
             
             # ปรับลักษณะเสียงตามโมเดล
             if 'female' in experiment_name.lower():
                 # เพิ่มความถี่สูง
                 audio = librosa.effects.pitch_shift(audio, sr=sr, n_steps=2)
                 # เพิ่มความแหลม
-                audio = self._add_formant_shift(audio, sr, shift_factor=1.1)
+                audio = self._add_formant_shift(audio, int(sr), shift_factor=1.1)
             elif 'male' in experiment_name.lower():
                 # ลดความถี่
                 audio = librosa.effects.pitch_shift(audio, sr=sr, n_steps=-2)
                 # ทำให้เสียงหนักขึ้น
-                audio = self._add_formant_shift(audio, sr, shift_factor=0.9)
+                audio = self._add_formant_shift(audio, int(sr), shift_factor=0.9)
             
             # 4. เพิ่มเอฟเฟคต์พิเศษตามโมเดล
-            audio = self._apply_voice_characteristics(audio, sr)
+            audio = self._apply_voice_characteristics(audio, int(sr))
             
             # 5. ปรับปรุงคุณภาพเสียง
-            audio = self._enhance_audio_quality(audio, sr)
+            audio = self._enhance_audio_quality(audio, int(sr))
             
             # แปลงกลับเป็น bytes
             output_buffer = io.BytesIO()
@@ -186,7 +189,10 @@ class VoiceCloneEngine:
     def _apply_voice_characteristics(self, audio: np.ndarray, sr: int) -> np.ndarray:
         """เพิ่มลักษณะเสียงพิเศษ"""
         try:
-            experiment_name = self.current_model.get('experiment_name', '')
+            if self.current_model and isinstance(self.current_model, dict):
+                experiment_name = self.current_model.get('experiment_name', '')
+            else:
+                experiment_name = ''
             
             # เพิ่มลักษณะตามชื่อโมเดล
             if 'warm' in experiment_name.lower():

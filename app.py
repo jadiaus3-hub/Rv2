@@ -518,7 +518,7 @@ with tab3:
         st.subheader("🎛️ Official RVC Training Parameters")
         
         with st.expander("🔧 Advanced RVC Settings"):
-            epochs = st.slider("Training Epochs", 50, 1000, 500, help="จำนวนรอบการเทรน (แนะนำ 500+)")
+            epochs = st.slider("Training Epochs", 1, 1000, 50, help="จำนวนรอบการเทรน (ขั้นต่ำ 1 รอบ)")
             batch_size = st.selectbox("Batch Size", [4, 7, 12, 16], index=1, help="RVC ใช้ 7 เป็นค่าเริ่มต้น")
             sample_rate = st.selectbox("Sample Rate", [22050, 32000, 40000, 48000], index=3, help="48kHz แนะนำสำหรับคุณภาพสูง")
             f0_method = st.selectbox("F0 Method", ["rmvpe_gpu", "harvest", "dio", "crepe"], help="rmvpe_gpu ให้ผลลัพธ์ดีที่สุด")

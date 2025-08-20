@@ -15,6 +15,7 @@ Preferred communication style: Simple, everyday language. Communicate in Thai la
 - **Enhanced TTS System** - Upgraded to AI-based TTS using gTTS and pyttsx3 without requiring API keys
 - **Voice Model Selection Impact** - Fixed issue where changing voice models didn't affect TTS output
 - **Real Training Pipeline** - Implemented Official RVC training with F0 extraction, HuBERT features, FAISS indexing, and model training
+- **Training Configuration Update** - Set minimum training epochs to 1 as requested by user for faster testing
 
 ## System Architecture
 
